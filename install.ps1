@@ -1,0 +1,79 @@
+<#
+  ComfyUI + SeedVR2 (3B int8) one-click installer for Windows.
+  Target: 8GB VRAM NVIDIA GPUs (e.g. RTX 4060).
+
+  Usage:
+    powershell -ExecutionPolicy Bypass -File .\install.ps1 -Target "G:\ComfyUI"
+    powershell -ExecutionPolicy Bypass -File .\install.ps1 -Target "G:\ComfyUI" -SkipModels
+#>
+param(
+    [string]$Target = "G:\ComfyUI",
+    [switch]$SkipModels
+)
+
+$ErrorActionPreference = "Stop"
+
+function Info($m) { Write-Host "[ComfyUI-Setup] $m" -ForegroundColor Cyan }
+function Die($m)  { Write-Host "[ERROR] $m" -ForegroundColor Red; exit 1 }
+
+Info "Target directory: $Target"
+
+# --- 1. prerequisites ---
+foreach ($c in 'git', 'python') {
+    if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { Die "$c not found in PATH" }
+}
+Info ("git: " + (git --version))
+Info ("python: " + (python --version))
+
+# --- 2. clone ComfyUI ---
+if (-not (Test-Path "$Target\main.py")) {
+    Info "Cloning ComfyUI ..."
+    git clone https://github.com/comfyanonymous/ComfyUI.git $Target
+    if ($LASTEXITCODE -ne 0) { Die "git clone failed" }
+}
+else {
+    Info "ComfyUI already present at $Target (skip clone)"
+}
+
+# --- 3. venv ---
+$py = "$Target\venv\Scripts\python.exe"
+if (-not (Test-Path $py)) {
+    Info "Creating virtual environment ..."
+    python -m venv "$Target\venv"
+}
+& $py -m pip install --upgrade pip
+
+# --- 4. PyTorch with CUDA 12.4 ---
+Info "Installing PyTorch (CUDA 12.4). This is ~2.5 GB ..."
+& $py -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
+if ($LASTEXITCODE -ne 0) { Die "PyTorch install failed" }
+
+# --- 5. ComfyUI requirements ---
+Info "Installing ComfyUI requirements ..."
+& $py -m pip install -r "$Target\requirements.txt"
+
+# --- 6. ComfyUI-Manager ---
+$manager = "$Target\custom_nodes\ComfyUI-Manager"
+if (-not (Test-Path $manager)) {
+    Info "Installing ComfyUI-Manager ..."
+    git clone https://github.com/ltdrdata/ComfyUI-Manager.git $manager
+}
+
+# --- 7. SeedVR2 models (native) ---
+# SeedVR2 is built into ComfyUI >= 0.28.0; only the model files are needed.
+if (-not $SkipModels) {
+    Info "Downloading SeedVR2 models (~3.7 GB) ..."
+    New-Item -ItemType Directory -Force -Path "$Target\models\vae", "$Target\models\diffusion_models" | Out-Null
+
+    $vae = "$Target\models\vae\seedvr2_ema_vae_fp16.safetensors"
+    $dit = "$Target\models\diffusion_models\seedvr2_3b_int8_convrot.safetensors"
+
+    if (-not (Test-Path $vae)) {
+        curl.exe -L --retry 3 -C - -o $vae "https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/vae/seedvr2_ema_vae_fp16.safetensors"
+    }
+    if (-not (Test-Path $dit)) {
+        curl.exe -L --retry 3 -C - -o $dit "https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_3b_int8_convrot.safetensors"
+    }
+}
+
+Info "Done. Launch ComfyUI with start_comfyui.bat"

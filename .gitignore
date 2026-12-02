@@ -1,0 +1,14 @@
+# ComfyUI runtime (not versioned in this config package)
+venv/
+__pycache__/
+*.pyc
+*.log
+.ipynb_checkpoints/
+
+# Large local assets
+models/
+output/
+input/
+temp/
+user/
+custom_nodes/
