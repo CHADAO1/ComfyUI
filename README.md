@@ -58,9 +58,29 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Target "G:\ComfyUI"
 
 > 本仓库也放了同一份工作流 JSON：`workflows/utility_seedvr2_3b_int8_upscale_video.json`，可直接拖进 ComfyUI 画布。
 
+## 自检（可选）
+
+装完想确认真的能跑，用仓库里的冒烟测试（服务器开着时执行）：
+
+```powershell
+G:\ComfyUI\venv\Scripts\python.exe .\tools\smoke_test_seedvr2.py --width 720 --height 1280 --scale 1.5
+```
+
+它会造一段 720×1280 测试片，跑完整 SeedVR2 链路，并打印输出分辨率（应为 1080×1920）。
+
+## 实测基准（本机 RTX 4060 8GB / ComfyUI v0.47.0）
+
+| 输入 | 倍数 | 输出 | 帧数 | 耗时 | 备注 |
+|---|---|---|---|---|---|
+| 128×128 | 2.0 | 256×256 | 9 | 5.8 s | 首次加载模型 |
+| 720×1280 | 1.5 | 1080×1920 | 9 | 60 s | VAE 解码自动降级为 **tiled VAE**，成功 |
+
+- 日志出现 `Ran out of memory when regular VAE decoding, retrying with tiled VAE decoding` 属**正常预期**，不是失败。
+- 日志 `SeedVR2TemporalChunk auto: ... frames_per_chunk=1` 表示已按显存自动分段。
+
 ## 8GB 显存避坑
 
-- 长视频务必开 `trim_video` 分段。
+- 长视频务必开 `Video Slice`（trim）分段。
 - 倍率别超 2x；源尽量用即梦**直出或高码率**文件。
 - 导出码率给足：4K H.264 ≥ 40 Mbps / H.265 ≥ 25 Mbps，否则刚补的细节会被压掉。
 
@@ -81,5 +101,5 @@ ComfyUI/                     本地安装目录（由 install.ps1 生成）
 └─ start_comfyui.bat         启动脚本
 ```
 
-本仓库（配置包）：`README.md`、`install.ps1`、`start_comfyui.bat`、`workflows/`、`models.md`。
+本仓库（配置包）：`README.md`、`install.ps1`、`start_comfyui.bat`、`models.md`、`workflows/`、`tools/`。
 模型与 venv 体积太大，不入库，由脚本按 URL 下载。
