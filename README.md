@@ -9,6 +9,10 @@
 - 内置 **官方原生 SeedVR2 视频超分工作流**（ComfyUI 模板库同款）
 - 附带启动脚本 + 桌面快捷方式
 
+> 版本基线：本机实测 **ComfyUI v0.47.0**（自 0.28.0 起已原生支持 SeedVR2）。
+> 原生节点：`SeedVR2Preprocess` / `SeedVR2Conditioning` / `SeedVR2PostProcessing` / `SeedVR2TemporalChunk` / `SeedVR2TemporalMerge`。
+> 旧的第三方节点 `ComfyUI-SeedVR2_VideoUpscaler` 已停止维护，**本包不使用它**。
+
 ## 硬件与模型选择
 
 | 显存 | 推荐模型 | 说明 |
@@ -26,24 +30,31 @@
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Target "G:\ComfyUI"
 ```
 
-脚本会自动完成：克隆 ComfyUI → 建 venv → 装 torch(CUDA 12.4) → 装依赖 → 装 ComfyUI-Manager → 下载 SeedVR2 模型。
+脚本会自动完成：克隆 ComfyUI → 建 venv → 装 torch(CUDA 13.0) → 装依赖 → 装 ComfyUI-Manager → 下载 SeedVR2 模型。
 
-> 模型约 3.7GB，torch(cu124) 约 2.5GB，请预留磁盘与时间。
+> 模型约 3.7GB，torch(cu130) 约 3GB，请预留磁盘与时间。
+> **注意**：ComfyUI 0.46+ 要求 **CUDA 13（cu130）** 的 PyTorch，请先升级 NVIDIA 驱动到支持 CUDA 13 的版本（约 580 以上）。
 
 ## 启动
 
 双击 `start_comfyui.bat`，或点桌面快捷方式。浏览器会自动打开 `http://127.0.0.1:8188`。
 
+## 首次启动
+
+第一次启动时，ComfyUI-Manager 会自动安装自己的依赖，可能**卡在 `## ComfyUI-Manager: installing dependencies.` 几分钟**，属正常现象，装完会自动开服。之后启动是秒开。
+
 ## 用法（SeedVR2 视频超分）
 
 1. 打开 ComfyUI → 顶部 **模板 / Template Library** → 搜索 `SeedVR2` → 选 **"Upscale Video (SeedVR2 3B Int8)"**。
 2. 把 `LoadVideo` 节点指向你的视频。
-3. 关键参数（原生模板）：
-   - `scale_multiplier`：放大倍率，默认 `2`（8GB 建议 1.5–2，别一次拉 4x）
-   - `denoise = 1`：完全还原
-   - `color_correction_method`：可选，匹配原片颜色
-   - `trim_video`：长视频**打开**它，分段超分再拼，避免 8GB 爆显存
-4. 输出到 `output/`。
+3. 关键参数（原生模板节点）：
+   - `ResizeImageMaskNode`（scale by multiplier）：放大倍率，默认 `2`（8GB 建议 1.5–2，别一次拉 4x）
+   - `UNETLoader`：`seedvr2_3b_int8_convrot.safetensors`
+   - `VAELoader`：`seedvr2_ema_vae_fp16.safetensors`
+   - `SeedVR2PostProcessing`：`color_correction_method`，可选，匹配原片颜色
+   - `Video Slice`：长视频**打开**它（trim），分段超分再拼，避免 8GB 爆显存
+   - `CreateVideo`：输出帧率（默认 30）
+4. 输出到 `output/`（`SaveVideo` 前缀 `video/Upscaled_seedVR2`）。
 
 > 本仓库也放了同一份工作流 JSON：`workflows/utility_seedvr2_3b_int8_upscale_video.json`，可直接拖进 ComfyUI 画布。
 

@@ -43,9 +43,11 @@ if (-not (Test-Path $py)) {
 }
 & $py -m pip install --upgrade pip
 
-# --- 4. PyTorch with CUDA 12.4 ---
-Info "Installing PyTorch (CUDA 12.4). This is ~2.5 GB ..."
-& $py -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
+# --- 4. PyTorch with CUDA 13.0 ---
+# ComfyUI >= 0.46 requires a CUDA 13 (cu130) build; torch < 2.7 is not supported.
+# Driver must support CUDA 13 (NVIDIA driver >= 580 or so).
+Info "Installing PyTorch (CUDA 13.0). This is ~3 GB ..."
+& $py -m pip install torch==2.11.0 torchvision==0.26.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu130
 if ($LASTEXITCODE -ne 0) { Die "PyTorch install failed" }
 
 # --- 5. ComfyUI requirements ---
