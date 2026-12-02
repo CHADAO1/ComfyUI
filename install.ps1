@@ -61,6 +61,18 @@ if (-not (Test-Path $manager)) {
     git clone https://github.com/ltdrdata/ComfyUI-Manager.git $manager
 }
 
+# --- 6b. Fast attention kernels (Triton + SageAttention) ---
+# SageAttention makes SeedVR2 roughly 1.3x faster (attention is the bottleneck).
+# Windows + Python 3.12 + CUDA 13 has no compiler here, so use prebuilt wheels.
+# start_comfyui.bat turns it on with --use-sage-attention.
+Info "Installing Triton + SageAttention (fast attention kernels) ..."
+& $py -m pip install -U "triton-windows==3.7.1.post27" --no-warn-script-location
+$saWheel = Join-Path $env:TEMP "sageattention-2.2.0+cu130.post4-cp312-cp312-win_amd64.whl"
+if (-not (Test-Path $saWheel)) {
+    curl.exe -L --retry 3 -o $saWheel "https://huggingface.co/marduk191/cp312_cu130_windows_wheels/resolve/main/sageattention-2.2.0%2Bcu130torch2.9.0andhigher.post4-cp312-cp312-win_amd64.whl"
+}
+& $py -m pip install --no-deps $saWheel --no-warn-script-location
+
 # --- 7. SeedVR2 models (native) ---
 # SeedVR2 is built into ComfyUI >= 0.28.0; only the model files are needed.
 if (-not $SkipModels) {

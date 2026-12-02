@@ -70,13 +70,37 @@ G:\ComfyUI\venv\Scripts\python.exe .\tools\smoke_test_seedvr2.py --width 720 --h
 
 ## 实测基准（本机 RTX 4060 8GB / ComfyUI v0.47.0）
 
-| 输入 | 倍数 | 输出 | 帧数 | 耗时 | 备注 |
-|---|---|---|---|---|---|
-| 128×128 | 2.0 | 256×256 | 9 | 5.8 s | 首次加载模型 |
-| 720×1280 | 1.5 | 1080×1920 | 9 | 60 s | VAE 解码自动降级为 **tiled VAE**，成功 |
+| 输入 | 倍数 | 输出 | 帧数 | 耗时 | 每帧 | 备注 |
+|---|---|---|---|---|---|---|
+| 128×128 | 2.0 | 256×256 | 9 | 5.8 s | 0.6 s | 首次加载模型 |
+| 720×1280 | 1.5 | 1080×1920 | 9 | 60 s | 6.7 s | 冷启动 + tiled VAE |
+| 480×854 | 1.5 | 720×1281 | 49 | 156 s | 3.19 s | 关 SageAttention（对照） |
+| 480×854 | 1.5 | 720×1281 | 49 | **120 s** | **2.45 s** | **开 SageAttention（默认）** |
 
 - 日志出现 `Ran out of memory when regular VAE decoding, retrying with tiled VAE decoding` 属**正常预期**，不是失败。
 - 日志 `SeedVR2TemporalChunk auto: ... frames_per_chunk=1` 表示已按显存自动分段。
+
+## 提速：已内置 SageAttention
+
+`install.ps1` 会安装 **Triton + SageAttention** 两个 GPU 内核，`start_comfyui.bat` 已带 `--use-sage-attention`，开箱即用。
+
+上表 480×854→720×1281 的对照：**156 s → 120 s，约 1.3×**，显存占用不变。
+若不想要，把启动脚本里的 `--use-sage-attention` 去掉即可。
+
+> 反例：`--highvram`（让模型常驻显存）在 8GB 上会**爆显存疯狂换页**，比默认还慢，**不要开**（已实测：卡死无进度）。
+> 进一步提速要换 **GGUF 量化 + BlockSwap + torch.compile**（旧节点 `ComfyUI-SeedVR2_VideoUpscaler`），需另下一份模型，属进阶玩法。
+
+## 速度预期（重要）
+
+SeedVR2 是扩散模型，**耗时由显卡决定**，不是配置没调好。RTX 4060 8GB 上约 **2.5 s/帧**：
+
+| 片段 | 帧数（24fps） | 预计 |
+|---|---|---|
+| 3 秒 | 72 | ~3 分钟 |
+| 30 秒 | 720 | ~30 分钟 |
+
+长片建议分段跑、攒着批量跑，别盯着进度条；倍率每提高一档，时间近线性增加。
+
 
 ## 8GB 显存避坑
 
